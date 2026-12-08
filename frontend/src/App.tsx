@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react'
 import {
   GitBranch, Wallet, TrendingUp, ShieldAlert,
-  Activity, Play, AlertTriangle, Building2
+  Activity, Play, AlertTriangle, Building2, Network
 } from 'lucide-react'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer, LineChart,
   Line, Cell
 } from 'recharts'
+import DependencyGraph from './DependencyGraph'
 import './App.css'
 
 const API = 'http://127.0.0.1:8000'
@@ -119,11 +120,19 @@ async function request<T>(
 }
 
 function App() {
-  const [business, setBusiness] = useState<Business | null>(null)
-  const [simulation, setSimulation] = useState<Simulation | null>(null)
+  const [business, setBusiness] =
+    useState<Business | null>(null)
+
+  const [analyzedBusiness, setAnalyzedBusiness] =
+    useState<Business | null>(null)
+
+  const [simulation, setSimulation] =
+    useState<Simulation | null>(null)
+
   const [risk, setRisk] = useState<Risk | null>(null)
   const [scenarios, setScenarios] = useState<Scenario[]>([])
   const [stress, setStress] = useState<Stress | null>(null)
+
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [dirty, setDirty] = useState(false)
@@ -137,16 +146,19 @@ function App() {
       const [sim, riskData, comparison, stressData] =
         await Promise.all([
           request<Simulation>('/simulation', model),
+
           request<Risk>('/risk', {
             business: model,
             iterations: 10000,
             seed: 42
           }),
+
           request<Scenario[]>('/compare', {
             business: model,
             iterations: 10000,
             seed: 42
           }),
+
           request<Stress>('/stress', {
             business: model,
             max_employees: 30
@@ -157,8 +169,12 @@ function App() {
       setRisk(riskData)
       setScenarios(comparison)
       setStress(stressData)
+
       setAnalyzedName(model.name)
+      setAnalyzedBusiness({ ...model })
+
       setDirty(false)
+
     } catch (err) {
       setError(
         err instanceof Error
@@ -177,7 +193,9 @@ function App() {
         void runAnalysis(data)
       })
       .catch(() => {
-        setError('Unable to connect to the Afterbranch API.')
+        setError(
+          'Unable to connect to the Afterbranch API.'
+        )
       })
   }, [])
 
@@ -186,8 +204,11 @@ function App() {
     value: string | number
   ) {
     setBusiness((previous) =>
-      previous ? { ...previous, [key]: value } : previous
+      previous
+        ? { ...previous, [key]: value }
+        : previous
     )
+
     setDirty(true)
   }
 
@@ -196,6 +217,7 @@ function App() {
 
   return (
     <div className="workspace">
+
       <aside className="sidebar">
         <div className="brand">
           <GitBranch size={28} />
@@ -205,25 +227,51 @@ function App() {
         <p className="sidebar-label">WORKSPACE</p>
 
         <nav>
-          <a href="#overview"><Activity size={18} /> Overview</a>
-          <a href="#business"><Building2 size={18} /> Business model</a>
-          <a href="#scenarios"><GitBranch size={18} /> Scenarios</a>
-          <a href="#risk"><ShieldAlert size={18} /> Risk analysis</a>
-          <a href="#stress"><AlertTriangle size={18} /> Stress testing</a>
-          <a href="#workforce"><TrendingUp size={18} /> Optimization</a>
+          <a href="#overview">
+            <Activity size={18} /> Overview
+          </a>
+
+          <a href="#business">
+            <Building2 size={18} /> Business model
+          </a>
+
+          <a href="#dependencies">
+            <Network size={18} /> Dependencies
+          </a>
+
+          <a href="#scenarios">
+            <GitBranch size={18} /> Scenarios
+          </a>
+
+          <a href="#risk">
+            <ShieldAlert size={18} /> Risk analysis
+          </a>
+
+          <a href="#stress">
+            <AlertTriangle size={18} /> Stress testing
+          </a>
+
+          <a href="#workforce">
+            <TrendingUp size={18} /> Optimization
+          </a>
         </nav>
 
         <div className="sidebar-footer">
           <span className="status-dot" />
-          Local development · v0.6
+          Local development · v0.7
         </div>
       </aside>
 
       <main className="main-content">
+
         <header id="overview">
           <div>
-            <p className="eyebrow">DECISION INTELLIGENCE</p>
+            <p className="eyebrow">
+              DECISION INTELLIGENCE
+            </p>
+
             <h1>{analyzedName || 'Afterbranch'}</h1>
+
             <p className="muted">
               Operational performance and business risk analysis
             </p>
@@ -232,14 +280,24 @@ function App() {
           <button
             className="primary-button"
             disabled={loading || !business}
-            onClick={() => business && void runAnalysis(business)}
+            onClick={() =>
+              business && void runAnalysis(business)
+            }
           >
             <Play size={16} />
-            {loading ? 'Analyzing...' : 'Run simulation'}
+
+            {loading
+              ? 'Analyzing...'
+              : 'Run simulation'}
           </button>
         </header>
 
-        {error && <div className="error">{error}</div>}
+        {error && (
+          <div className="error">
+            {error}
+          </div>
+        )}
+
         {dirty && (
           <div className="notice">
             Business inputs changed. Run simulation to update results.
@@ -247,43 +305,73 @@ function App() {
         )}
 
         <div className="metrics-grid">
+
           <Metric
             title="Monthly revenue"
-            value={simulation ? money(simulation.revenue) : '—'}
+            value={
+              simulation
+                ? money(simulation.revenue)
+                : '—'
+            }
             icon={<Wallet size={19} />}
           />
+
           <Metric
             title="Operating profit"
-            value={simulation ? money(simulation.profit) : '—'}
+            value={
+              simulation
+                ? money(simulation.profit)
+                : '—'
+            }
             icon={<TrendingUp size={19} />}
           />
+
           <Metric
             title="Expected profit"
-            value={risk ? money(risk.expected_profit) : '—'}
+            value={
+              risk
+                ? money(risk.expected_profit)
+                : '—'
+            }
             icon={<Activity size={19} />}
           />
+
           <Metric
             title="Probability of loss"
-            value={risk ? `${risk.loss_probability.toFixed(2)}%` : '—'}
+            value={
+              risk
+                ? `${risk.loss_probability.toFixed(2)}%`
+                : '—'
+            }
             icon={<ShieldAlert size={19} />}
           />
+
         </div>
 
         <section className="panel" id="business">
+
           <div className="section-heading">
             <h2>Business configuration</h2>
-            <p>Modify operational and financial assumptions.</p>
+
+            <p>
+              Modify operational and financial assumptions.
+            </p>
           </div>
 
           {business && (
             <fieldset disabled={loading}>
               <div className="input-grid">
+
                 <label>
                   Business name
+
                   <input
                     value={business.name}
                     onChange={(event) =>
-                      updateField('name', event.target.value)
+                      updateField(
+                        'name',
+                        event.target.value
+                      )
                     }
                   />
                 </label>
@@ -291,6 +379,7 @@ function App() {
                 {fields.map((field) => (
                   <label key={field.key}>
                     {field.label}
+
                     <input
                       type="number"
                       min="0"
@@ -305,21 +394,58 @@ function App() {
                     />
                   </label>
                 ))}
+
               </div>
             </fieldset>
           )}
+
+        </section>
+
+        <section
+          className="panel"
+          id="dependencies"
+        >
+          <div className="section-heading">
+            <h2>Business dependency explorer</h2>
+
+            <p>
+              Explore the relationships between resources,
+              production and financial performance.
+            </p>
+          </div>
+
+          {analyzedBusiness && simulation && (
+            <DependencyGraph
+              key={JSON.stringify(analyzedBusiness)}
+              business={analyzedBusiness}
+              simulation={simulation}
+            />
+          )}
+
         </section>
 
         <section className="panel" id="scenarios">
+
           <div className="section-heading">
             <h2>Scenario intelligence</h2>
-            <p>Expected monthly profitability across scenarios.</p>
+
+            <p>
+              Expected monthly profitability across scenarios.
+            </p>
           </div>
 
           <div className="chart">
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer
+              width="100%"
+              height="100%"
+            >
               <BarChart data={scenarios}>
-                <CartesianGrid stroke="#263442" strokeDasharray="3 3" />
+
+                <CartesianGrid
+                  stroke="#263442"
+                  strokeDasharray="3 3"
+                />
+
                 <XAxis
                   dataKey="scenario"
                   stroke="#94a3b8"
@@ -329,14 +455,23 @@ function App() {
                   textAnchor="end"
                   height={65}
                 />
-                <YAxis stroke="#94a3b8" fontSize={12} />
+
+                <YAxis
+                  stroke="#94a3b8"
+                  fontSize={12}
+                />
+
                 <Tooltip
                   contentStyle={{
                     background: '#19232e',
                     border: '1px solid #334155'
                   }}
                 />
-                <Bar dataKey="expected_profit" name="Expected profit">
+
+                <Bar
+                  dataKey="expected_profit"
+                  name="Expected profit"
+                >
                   {scenarios.map((scenario) => (
                     <Cell
                       key={scenario.scenario}
@@ -348,11 +483,13 @@ function App() {
                     />
                   ))}
                 </Bar>
+
               </BarChart>
             </ResponsiveContainer>
           </div>
 
           <div className="table-wrapper">
+
             <table>
               <thead>
                 <tr>
@@ -361,22 +498,37 @@ function App() {
                   <th>Probability of loss</th>
                 </tr>
               </thead>
+
               <tbody>
                 {scenarios.map((scenario) => (
                   <tr key={scenario.scenario}>
-                    <td>{scenario.scenario}</td>
-                    <td>{money(scenario.expected_profit)}</td>
-                    <td>{scenario.loss_probability.toFixed(2)}%</td>
+
+                    <td>
+                      {scenario.scenario}
+                    </td>
+
+                    <td>
+                      {money(scenario.expected_profit)}
+                    </td>
+
+                    <td>
+                      {scenario.loss_probability.toFixed(2)}%
+                    </td>
+
                   </tr>
                 ))}
               </tbody>
             </table>
+
           </div>
         </section>
 
         <div className="two-column">
+
           <section className="panel" id="risk">
+
             <h2>Monte Carlo risk analysis</h2>
+
             <p className="muted">
               {risk?.iterations.toLocaleString()} simulated outcomes
             </p>
@@ -387,92 +539,155 @@ function App() {
                   label="Median profit"
                   value={money(risk.median_profit)}
                 />
+
                 <DataRow
                   label="Best simulated outcome"
                   value={money(risk.best_outcome)}
                 />
+
                 <DataRow
                   label="Worst simulated outcome"
                   value={money(risk.worst_outcome)}
                 />
+
                 <DataRow
                   label="Probability of loss"
                   value={`${risk.loss_probability.toFixed(2)}%`}
                 />
+
                 <div className="risk-track">
                   <div
                     className="risk-fill"
-                    style={{ width: `${risk.loss_probability}%` }}
+                    style={{
+                      width: `${risk.loss_probability}%`
+                    }}
                   />
                 </div>
               </>
             )}
+
           </section>
 
           <section className="panel" id="stress">
+
             <h2>Business vulnerabilities</h2>
 
             {simulation && stress && (
               <>
+
                 <div className="warning-box">
+
                   <AlertTriangle size={20} />
+
                   <div>
-                    <strong>{simulation.bottleneck}</strong>
+                    <strong>
+                      {simulation.bottleneck}
+                    </strong>
+
                     <p>Current limiting factor</p>
                   </div>
+
                 </div>
 
                 <DataRow
                   label="Unfulfilled demand"
-                  value={`${simulation.unfulfilled_demand.toLocaleString()} units`}
+                  value={
+                    `${simulation.unfulfilled_demand.toLocaleString()} units`
+                  }
                 />
+
                 <DataRow
                   label="Break-even production"
-                  value={String(stress.break_even.break_even_units ?? 'Unavailable')}
+                  value={String(
+                    stress.break_even.break_even_units
+                    ?? 'Unavailable'
+                  )}
                 />
+
                 <DataRow
                   label="Margin of safety"
-                  value={String(stress.break_even.margin_of_safety ?? 'Unavailable')}
+                  value={String(
+                    stress.break_even.margin_of_safety
+                    ?? 'Unavailable'
+                  )}
                 />
+
                 <DataRow
                   label="Break-even selling price"
                   value={
                     stress.failure_thresholds.minimum_selling_price === null
                       ? 'Unavailable'
-                      : money(stress.failure_thresholds.minimum_selling_price)
+                      : money(
+                        stress.failure_thresholds.minimum_selling_price
+                      )
                   }
                 />
+
+                <DataRow
+                  label="Break-even material cost"
+                  value={
+                    stress.failure_thresholds.maximum_material_cost === null
+                      ? 'Unavailable'
+                      : money(
+                        stress.failure_thresholds.maximum_material_cost
+                      )
+                  }
+                />
+
               </>
             )}
+
           </section>
+
         </div>
 
         <section className="panel" id="workforce">
+
           <div className="section-heading">
             <h2>Workforce optimization</h2>
-            <p>Profitability under alternative staffing levels.</p>
+
+            <p>
+              Profitability under alternative staffing levels.
+            </p>
           </div>
 
           {stress?.workforce[0] && (
             <div className="insight">
               Optimal modeled workforce:
-              {' '}{stress.workforce[0].employees} employees
-              {' · '}{money(stress.workforce[0].profit)}
+              {' '}
+              {stress.workforce[0].employees} employees
+              {' · '}
+              {money(stress.workforce[0].profit)}
             </div>
           )}
 
           <div className="chart">
-            <ResponsiveContainer width="100%" height="100%">
+
+            <ResponsiveContainer
+              width="100%"
+              height="100%"
+            >
               <LineChart data={workforce}>
-                <CartesianGrid stroke="#263442" strokeDasharray="3 3" />
-                <XAxis dataKey="employees" stroke="#94a3b8" />
+
+                <CartesianGrid
+                  stroke="#263442"
+                  strokeDasharray="3 3"
+                />
+
+                <XAxis
+                  dataKey="employees"
+                  stroke="#94a3b8"
+                />
+
                 <YAxis stroke="#94a3b8" />
+
                 <Tooltip
                   contentStyle={{
                     background: '#19232e',
                     border: '1px solid #334155'
                   }}
                 />
+
                 <Line
                   type="monotone"
                   dataKey="profit"
@@ -480,14 +695,26 @@ function App() {
                   strokeWidth={3}
                   dot={false}
                 />
+
               </LineChart>
             </ResponsiveContainer>
+
           </div>
         </section>
 
         <section className="panel">
-          <h2>Sensitivity analysis</h2>
+
+          <div className="section-heading">
+            <h2>Sensitivity analysis</h2>
+
+            <p>
+              Identify the business variables with the greatest
+              financial impact.
+            </p>
+          </div>
+
           <div className="table-wrapper">
+
             <table>
               <thead>
                 <tr>
@@ -497,26 +724,48 @@ function App() {
                   <th>Profit impact</th>
                 </tr>
               </thead>
+
               <tbody>
-                {stress?.sensitivity.slice(0, 10).map((item) => (
-                  <tr key={`${item.variable}-${item.change_percent}`}>
-                    <td>{item.variable}</td>
-                    <td>{item.change_percent}%</td>
-                    <td>{money(item.profit)}</td>
-                    <td className={item.profit_change < 0 ? 'negative' : 'positive'}>
-                      {money(item.profit_change)}
-                    </td>
-                  </tr>
-                ))}
+                {stress?.sensitivity
+                  .slice(0, 10)
+                  .map((item) => (
+                    <tr
+                      key={`${item.variable}-${item.change_percent}`}
+                    >
+
+                      <td>{item.variable}</td>
+
+                      <td>
+                        {item.change_percent}%
+                      </td>
+
+                      <td>
+                        {money(item.profit)}
+                      </td>
+
+                      <td
+                        className={
+                          item.profit_change < 0
+                            ? 'negative'
+                            : 'positive'
+                        }
+                      >
+                        {money(item.profit_change)}
+                      </td>
+
+                    </tr>
+                  ))}
               </tbody>
             </table>
+
           </div>
         </section>
 
         <footer>
-          Afterbranch v0.6 · Simulation results depend on model assumptions.
-          Not a validated business forecast.
+          Afterbranch v0.7 · Simulation results depend on model
+          assumptions. Not a validated business forecast.
         </footer>
+
       </main>
     </div>
   )
@@ -533,11 +782,17 @@ function Metric({
 }) {
   return (
     <div className="metric">
+
       <div className="metric-heading">
         <span>{title}</span>
-        <span className="metric-icon">{icon}</span>
+
+        <span className="metric-icon">
+          {icon}
+        </span>
       </div>
+
       <strong>{value}</strong>
+
     </div>
   )
 }
