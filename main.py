@@ -1,6 +1,7 @@
 from dataclasses import replace
 from business import Business
 from simulation import simulate
+from risk import monte_carlo, compare_risk
 
 
 company = Business(
@@ -28,22 +29,75 @@ def display_results(title, results):
     print(f"Bottleneck: {results['bottleneck']}")
 
 
-baseline = simulate(company)
+def display_risk(results):
+    print(f"Simulations: {results['iterations']:,}")
+    print(f"Expected profit: ${results['expected_profit']:,.2f}")
+    print(f"Median profit: ${results['median_profit']:,.2f}")
+    print(f"Best outcome: ${results['best_outcome']:,.2f}")
+    print(f"Worst outcome: ${results['worst_outcome']:,.2f}")
+    print(f"5th percentile: ${results['profit_5th_percentile']:,.2f}")
+    print(f"95th percentile: ${results['profit_95th_percentile']:,.2f}")
+    print(f"Probability of loss: {results['loss_probability']:.2f}%")
+    print(f"Average production: {results['average_production']:,.0f}")
 
-scenarios = {
-    "Current Operations": company,
-    "Hire One Employee": replace(company, employees=11),
-    "Hire Two Employees": replace(company, employees=12),
-    "Supplier Disruption": replace(company, supplier_capacity=800),
-    "Demand Surge": replace(company, monthly_demand=1800)
-}
 
-print("AFTERBRANCH - Business Decision Simulator")
+def main():
+    baseline = simulate(company)
 
-for name, scenario in scenarios.items():
-    results = simulate(scenario)
-    display_results(name, results)
+    scenarios = {
+        "Current Operations": company,
+        "Hire One Employee": replace(company, employees=11),
+        "Hire Two Employees": replace(company, employees=12),
+        "Supplier Disruption": replace(company, supplier_capacity=800),
+        "Demand Surge": replace(company, monthly_demand=1800)
+    }
 
-    difference = results["profit"] - baseline["profit"]
+    print("=" * 70)
+    print("AFTERBRANCH - Business Decision Simulator")
+    print("Version 0.3")
+    print("=" * 70)
 
-    print(f"Profit change: ${difference:+,.2f}")
+    for name, scenario in scenarios.items():
+        results = simulate(scenario)
+        display_results(name, results)
+
+        difference = results["profit"] - baseline["profit"]
+        print(f"Profit change: ${difference:+,.2f}")
+
+    print("\n" + "=" * 70)
+    print("AFTERBRANCH - MONTE CARLO RISK ANALYSIS")
+    print("=" * 70)
+
+    risk = monte_carlo(company, iterations=10000, seed=42)
+    display_risk(risk)
+
+    print("\n" + "=" * 70)
+    print("AFTERBRANCH - SCENARIO RISK COMPARISON")
+    print("=" * 70)
+
+    comparisons = compare_risk(scenarios)
+
+    print(f"{'Scenario':<25}{'Expected Profit':>20}{'Loss Risk':>15}")
+    print("-" * 70)
+
+    for result in comparisons:
+        print(
+            f"{result['scenario']:<25}"
+            f"${result['expected_profit']:>19,.2f}"
+            f"{result['loss_probability']:>14.2f}%"
+        )
+
+    best = comparisons[0]
+
+    safest = min(
+        comparisons,
+        key=lambda result: result["loss_probability"]
+    )
+
+    print("\n--- DECISION INSIGHTS ---")
+    print(f"Highest expected profit: {best['scenario']}")
+    print(f"Lowest probability of loss: {safest['scenario']}")
+
+
+if __name__ == "__main__":
+    main()
